@@ -106,9 +106,9 @@ graph TD
     db ---|"keyfile auth"| secret
     db --- vol_data
     db --- vol_cfg
-    classDef default fill:#efb146,stroke:#a96a19,stroke-width:2px,color:#0c0f0e
+    classDef default fill:#fdbe45,stroke:#a96a19,stroke-width:2px,color:#0c0f0e
     classDef quiet fill:#1b221f,stroke:#2e3733,stroke-width:2px,color:#e7ece8
-    linkStyle default stroke:#efb146,stroke-width:2px
+    linkStyle default stroke:#fdbe45,stroke-width:2px
     class User,nosql,net,secret,vol_data,vol_cfg quiet
     style swarm fill:transparent,stroke:#a96a19,stroke-width:1px,stroke-dasharray:5 4,color:#a96a19
     style infra fill:transparent,stroke:#a96a19,stroke-width:1px,stroke-dasharray:5 4,color:#a96a19
