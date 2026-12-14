@@ -6,3 +6,5 @@ dockerhub_README.txt
 __pycache__
 .tests
 RUN.md
+.claude/
+CLAUDE.md
