@@ -19,7 +19,7 @@
   Ensures continuous operation and adapts to topology changes for high availability and data consistency.
 </p>
 
-> **Read the full write-up:** [Building Production MongoDB Replica Sets in Docker Swarm](https://bitwise0x.com/blog/mongodb-replica-set-manager) — covers architecture decisions, failover benchmarks, and production lessons learned.
+> **Read the full write-up:** [Hands-off, Fully Automated MongoDB Replica Set Orchestrator for Docker Swarm](https://bitwise0x.com/blog/mongodb-replica-set-manager). It covers the architecture, failover behavior, and lessons learned.
 
 ---
 
@@ -81,7 +81,7 @@ git clone https://github.com/BitWise-0x/MongoDB-ReplicaSet-Manager && cd MongoDB
 
 ```mermaid
 graph TD
-    User["👤 Admin / App"]
+    User["Admin / App"]
 
     subgraph swarm["Docker Swarm"]
         db["<b>database</b><br>mongo:8.0.13<br>:27017 (internal)<br><i>global mode</i>"]
@@ -123,7 +123,7 @@ graph TD
 | Component | Version |
 |-----------|---------|
 | **MongoDB** | 8.0.x (recipe uses `8.0.13`; 7.0 compatible) |
-| **PyMongo Driver** | 4.15.x — pinned `>=4.15,<5`, included in controller image |
+| **PyMongo Driver** | 4.15.x, pinned `>=4.15,<5`, included in controller image |
 | **Docker** | >= `24.0.5` |
 | **OS** | Linux >= Ubuntu 23.04 (`linux/amd64`, `linux/arm/v7`, `linux/arm64`) |
 
@@ -131,10 +131,10 @@ graph TD
 
 ## Prerequisites
 
-- A [Docker Swarm cluster](https://docs.docker.com/engine/swarm/swarm-tutorial/create-swarm/) (local or cloud) — tested on 6-node Swarm
-- Docker Stack recipe — see [`docker-compose-stack.yml`](./docker-compose-stack.yml)
-- Environment variables — see [`mongo-rs.env`](./mongo-rs.env)
-- Deployment script — [`deploy.sh`](./deploy.sh)
+- A [Docker Swarm cluster](https://docs.docker.com/engine/swarm/swarm-tutorial/create-swarm/) (local or cloud), tested on a 6-node Swarm
+- Docker Stack recipe, see [`docker-compose-stack.yml`](./docker-compose-stack.yml)
+- Environment variables, see [`mongo-rs.env`](./mongo-rs.env)
+- Deployment script, see [`deploy.sh`](./deploy.sh)
 
 <br>
 
@@ -150,12 +150,12 @@ graph TD
     mongodb://${MONGO_ROOT_USERNAME}:${MONGO_ROOT_PASSWORD}@database:27017/?replicaSet=${REPLICASET_NAME}
     ```
 
-3. Deploy via [`./deploy.sh`](./deploy.sh) — this will:
+3. Deploy via [`./deploy.sh`](./deploy.sh). It will:
     - Import environment variables
     - Create a `backend` overlay network with encryption enabled
     - Generate a `keyfile` for the replica set and add it as a Docker secret
-    - Spin up all stack services: `mongo`, `dbcontroller`, `nosqlclient`, and your application
-    - Run `dbcontroller` in **global** mode (one instance per Swarm node)
+    - Spin up all stack services: `database`, `dbcontroller`, `nosqlclient`, and your application
+    - Run `database` in **global** mode (one instance per Swarm node) and `dbcontroller` as a single replica on a manager node
 
 4. Monitor logs for output and errors (see [Troubleshooting](#troubleshooting--additional-details)).
 
@@ -167,7 +167,7 @@ graph TD
     docker stack rm [stackname]
     ```
 
-    > The `_backend` overlay network is not removed automatically (it is external). Leave it in place when redeploying to retain the original subnet and avoid connectivity issues.
+    > The `_backend` overlay network is not removed automatically (it is external). Leave it in place when redeploying.
 
 <br>
 
@@ -179,7 +179,7 @@ Defined in [`mongo-rs.env`](./mongo-rs.env):
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `STACK_NAME` | `myapp` | Docker stack name |
+| `STACK_NAME` | `myapp-mongo-stack` | Docker stack name |
 | `MONGO_VERSION` | `8.0.13` | MongoDB image tag |
 | `REPLICASET_NAME` | `rs` | Replica set name |
 | `BACKEND_NETWORK_NAME` | `${STACK_NAME}_backend` | Overlay network name |
@@ -189,6 +189,7 @@ Defined in [`mongo-rs.env`](./mongo-rs.env):
 | `INITDB_DATABASE` | `myinitdatabase` | Initial database name |
 | `INITDB_USER` | `mydbuser` | Initial database user |
 | `INITDB_PASSWORD` | `password` | Initial database password |
+| `NOSQLCLIENT_PORT` | `3030` | Published port of the NoSQLClient web UI |
 
 <br>
 
@@ -214,7 +215,7 @@ The compose YML pulls the latest controller from DockerHub via [jackietreehorn/m
 
 ### Logs
 
-Check Docker service logs for the `dbcontroller` service. Enable `DEBUG:1` in the compose YML for verbose output. The controller uses **colored ANSI logging**:
+Check Docker service logs for the `dbcontroller` service. Set `DEBUG: 1` on the `dbcontroller` service in the compose YML for verbose output. The controller uses **colored ANSI logging**:
 
 | Color | Level |
 |-------|-------|
@@ -238,23 +239,23 @@ Example output:
 
 ### Common Issues
 
-**Environment** — verify all variables are correctly set in [`mongo-rs.env`](./mongo-rs.env).
+**Environment**: verify all variables are correctly set in [`mongo-rs.env`](./mongo-rs.env).
 
-**Docker Stack Compose YML** — `dbcontroller` must run as a single instance on a Swarm manager node. Multiple instances will perform conflicting actions. A restart policy is included in the service definition for error recovery.
+**Docker Stack Compose YML**: `dbcontroller` must run as a single instance on a Swarm manager node. Multiple instances will perform conflicting actions. A restart policy is included in the service definition for error recovery.
 
 > **IMPORTANT**: The default MongoDB port `27017` is used internally only and is **not** published outside the Swarm by design. Publishing this port will break replica set management.
 
-**Firewalls / SELinux** — Linux distributions using [SELinux](https://www.redhat.com/en/topics/linux/what-is-selinux) are known to cause [issues with MongoDB](https://www.mongodb.com/docs/manual/tutorial/install-mongodb-on-red-hat/). Check with `sestatus` and either disable or [configure it for MongoDB](https://severalnines.com/blog/how-configure-selinux-mongodb-replica-sets/). Also verify your firewall allows MongoDB traffic.
+**Firewalls / SELinux**: Linux distributions using [SELinux](https://www.redhat.com/en/topics/linux/what-is-selinux) are known to cause [issues with MongoDB](https://www.mongodb.com/docs/manual/tutorial/install-mongodb-on-red-hat/). Check with `sestatus` and either disable or [configure it for MongoDB](https://severalnines.com/blog/how-configure-selinux-mongodb-replica-sets/). Also verify your firewall allows MongoDB traffic.
 
-**Networking** — the `_backend` overlay network is assigned an address space automatically by Docker. To define a custom network space, uncomment the relevant section in [`deploy.sh`](./deploy.sh). Do **not** remove this network between redeployments.
+**Networking**: `deploy.sh` creates the `_backend` overlay network with subnet `10.0.15.0/24`. To let Docker assign the address space, use the commented `docker network create` line in [`deploy.sh`](./deploy.sh) instead. Do **not** remove this network between redeployments.
 
-**Persistent Data** — the `mongo` service must run in [**global mode**](https://docs.docker.com/compose/compose-file/deploy/#mode) to prevent multiple instances sharing the same data directory. Volumes are defined as external to prevent accidental deletion between redeployments.
+**Persistent Data**: the `database` service must run in [**global mode**](https://docs.docker.com/compose/compose-file/deploy/#mode) to prevent multiple instances sharing the same data directory. Volumes are defined as external to prevent accidental deletion between redeployments.
 
-**Swarm Nodes** — for HA, run more than one Swarm manager so `dbcontroller` can restart on a different node if needed.
+**Swarm Nodes**: for HA, run more than one Swarm manager so `dbcontroller` can restart on a different node if needed.
 
-**Healthchecks** — the [mongo-healthcheck](./mongo-healthcheck) script only verifies MongoDB process health (not cluster status). Cluster status is managed by `dbcontroller`. The script is POSIX `sh` compatible and uses `mongosh ping`.
+**Healthchecks**: the [mongo-healthcheck](./mongo-healthcheck) script only verifies MongoDB process health (not cluster status). Cluster status is managed by `dbcontroller`. The script is POSIX `sh` compatible and uses `mongosh ping`.
 
-**MongoDB Configuration Check** — run [`./docker-mongodb_config-check.sh`](./docker-mongodb_config-check.sh) from any manager node to fetch `rs.status()` and `rs.config()` output:
+**MongoDB Configuration Check**: run [`./docker-mongodb_config-check.sh`](./docker-mongodb_config-check.sh) from any manager node to fetch `rs.status()` and `rs.config()` output:
 
 ```bash
 ./docker-mongodb_config-check.sh
@@ -280,7 +281,7 @@ members: [
     }
 ```
 
-**Service Start-up** — on initial deployment, image downloads and replica set initialization take time. Dependent services (e.g. `nosqlclient`, your application) may fail and restart until MongoDB is ready — this is expected behavior. MongoDB in replica set mode is not available until a primary is elected.
+**Service Start-up**: on initial deployment, image downloads and replica set initialization take time. Dependent services (e.g. `nosqlclient`, your application) may fail and restart until MongoDB is ready. This is expected behavior. MongoDB in replica set mode is not available until a primary is elected.
 
 <br>
 
@@ -307,7 +308,7 @@ members: [
 
 ## License
 
-MIT License — see [LICENSE](LICENSE) for details.
+MIT License. See [LICENSE](LICENSE) for details.
 
 <br>
 
